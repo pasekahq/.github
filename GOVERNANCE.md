@@ -20,11 +20,11 @@ that works in practice, so nobody has to guess.
 ## How work happens
 Most changes are made through sprints run by [ummanu](https://github.com/pasekahq/ummanu): AI agent
 heads write and review the code, a human owns the result. Contributions from people are reviewed the
-same way as any other PR: green CI, a reviewer who understands the change, a DCO sign-off.
+same way as any other PR: green CI, a reviewer who understands the change.
 
 ## Licensing
-All repositories are AGPL-3.0-only. Contributions are accepted under the same license with a
-[DCO](https://developercertificate.org/) sign-off; there is no CLA. If that ever changes, it will
+All repositories are AGPL-3.0-only. Contributions are accepted under the same license; there
+is no CLA and no sign-off is required. If that ever changes, it will
 apply to new contributions only and will be announced here first.
 
 ## Changes to this page

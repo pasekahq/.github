@@ -32,7 +32,7 @@ monorepo, because they make no sense apart.
 - **Small and measured.** Each binary has a size, memory and idle wake-up budget checked in CI.
 - **Your data stays on your server.** Only external backups are encrypted, with your own keys
   (SSH key, password, later a passkey). We hold no spare key.
-- **AGPL-3.0-only with a DCO sign-off, no CLA.** If you run a modified copy for others over a
+- **AGPL-3.0-only, no CLA.** If you run a modified copy for others over a
   network, you share your changes.
 
 The longer version, with what moved where, what is in progress and why, is in

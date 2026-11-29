@@ -46,12 +46,5 @@ Python code (ummanu, and `hive-py/` in ulei once the hive lands there): see the 
 - Dependencies: new crates/packages must pass `cargo deny` and be justified in the PR description. Some crates are banned by policy (see `deny.toml`).
 - AI-assisted contributions are welcome; you are responsible for every line and must be able to explain it. Keep `Co-Authored-By` trailers if your tool adds them.
 
-## Sign-off (DCO), no CLA
-Every commit must be signed off under the [Developer Certificate of Origin 1.1](https://developercertificate.org/):
-```
-Signed-off-by: Your Name <you@example.com>
-```
-Use `git commit -s` (or `git rebase --signoff main` for commits you already made). The sign-off must match the commit author. The `dco` check enforces it on pull requests. There is no CLA.
-
 ## License
-Paseka repositories are licensed under the [GNU Affero General Public License v3.0 only](https://www.gnu.org/licenses/agpl-3.0.html) (SPDX `AGPL-3.0-only`); the `LICENSE` file of each repository is authoritative. By signing off you certify that you have the right to submit your contribution under that license, and you license it under the same terms.
+Paseka repositories are licensed under the [GNU Affero General Public License v3.0 only](https://www.gnu.org/licenses/agpl-3.0.html) (SPDX `AGPL-3.0-only`); the `LICENSE` file of each repository is authoritative. Contributions are accepted under the project's license (AGPL-3.0-only); there is no CLA and no sign-off is required.

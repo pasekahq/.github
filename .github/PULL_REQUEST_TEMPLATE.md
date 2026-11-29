@@ -9,5 +9,4 @@
 - [ ] Size/RSS budgets still hold (`ci/budgets.sh`); budgets are not raised in a PR without a maintainer decision
 - [ ] Contracts, protocol, a new crate or dependency → ADR added, contract version bumped where it applies
 - [ ] Docs / CHANGELOG updated for user-visible changes
-- [ ] Commits are signed off (`git commit -s`)
 - [ ] No secrets, tokens, hostnames or personal data in code, tests or logs
