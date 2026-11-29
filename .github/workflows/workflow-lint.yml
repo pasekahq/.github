@@ -1,0 +1,79 @@
+# Reusable workflow linter for the pasekahq repositories.
+#   zizmor: security audit of workflows, actions and Dependabot config; findings go to code
+#           scanning as SARIF (category "zizmor") and never fail the job.
+#   actionlint: syntax, expressions and shellcheck of workflows; errors fail the job.
+#           A repository silences a verified false positive in its own .github/actionlint.yaml
+#           (and a zizmor one in .github/zizmor.yml), each with a one-line reason.
+# Callers: on changes to .github/** only, with `contents: read` and `security-events: write`.
+name: workflow-lint
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  zizmor:
+    name: zizmor
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read # check out the repository
+      security-events: write # upload the zizmor SARIF to code scanning
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A pull request from a fork cannot upload SARIF: annotate instead, without failing.
+      - name: zizmor (code scanning)
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.33.1
+          advanced-security: true
+      - name: zizmor (annotations, fork pull request)
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        continue-on-error: true
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.33.1
+          advanced-security: false
+          annotations: true
+
+  actionlint:
+    name: actionlint
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read # check out the repository
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install actionlint
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          # actionlint_1.7.12_checksums.txt of the release
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          set -euo pipefail
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          dir="${RUNNER_TEMP}/actionlint"
+          mkdir -p "${dir}"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
+            --output "${dir}/${archive}" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
+          echo "${ACTIONLINT_SHA256}  ${dir}/${archive}" | sha256sum --check --strict -
+          tar -xzf "${dir}/${archive}" -C "${dir}" actionlint
+          "${dir}/actionlint" -version
+      - name: Run actionlint
+        env:
+          # The same findings again as annotations on the pull request.
+          ANNOTATIONS: >-
+            {{range $err := .}}::error file={{$err.Filepath}},line={{$err.Line}},col={{$err.Column}},title=actionlint
+            {{$err.Kind}}::{{$err.Message}}\n{{end}}
+        run: |
+          set -euo pipefail
+          actionlint="${RUNNER_TEMP}/actionlint/actionlint"
+          if ! "${actionlint}" -color; then
+            "${actionlint}" -format "${ANNOTATIONS}" || true
+            exit 1
+          fi

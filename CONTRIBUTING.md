@@ -43,6 +43,9 @@ Python code (ummanu, and `hive-py/` in ulei once the hive lands there): see the 
 - CI must be green; `main` is protected by a ruleset (pull request and green required checks, no force-push or deletion).
 - Write tests for behaviour changes. Update docs/CHANGELOG when user-visible.
 - Commit messages: imperative mood, short subject (≤72 chars), body explains *why*.
+- A change under `.github/` runs `workflow-lint`: zizmor (findings go to code scanning) and actionlint
+  (errors fail the check), from the reusable [workflow-lint.yml](.github/workflows/workflow-lint.yml)
+  of this repository. Pin every `uses:` to a full commit SHA with a `# vX.Y.Z` comment.
 - Dependencies: new crates/packages must pass `cargo deny` and be justified in the PR description. Some crates are banned by policy (see `deny.toml`).
 - AI-assisted contributions are welcome; you are responsible for every line and must be able to explain it. Keep `Co-Authored-By` trailers if your tool adds them.
 
