@@ -11,21 +11,21 @@ Everything is early: one module has a release, the others are still being built 
 
 | Repository | What it is | Status (Nov 2026) |
 |---|---|---|
-| [ulei](https://github.com/pasekahq/ulei) | The assistant itself: our own agent loop, the Telegram channel, the owner inbox, memory (archive and garden), source connectors, and the task hive | pre-alpha, no release |
+| [paseka](https://github.com/pasekahq/paseka) | The assistant itself: our own agent loop, the Telegram channel, the owner inbox, memory (archive and garden), source connectors, and the task hive | pre-alpha, no release |
 | [quota-balancer](https://github.com/pasekahq/quota-balancer) (`qb`) | Quota scheduler and model gateway. Every model call of the ecosystem goes through it: subscriptions, API keys, OpenRouter, fallback chains, spend caps | alpha, [0.1.0](https://github.com/pasekahq/quota-balancer/releases/tag/v0.1.0) |
 | [paseka-gate](https://github.com/pasekahq/paseka-gate) | Consent firewall between your agent and other people's agents. Your agent can draft a reply; only you can let it out | pre-alpha, core (M1) done |
 | [ummanu](https://github.com/pasekahq/ummanu) | A tool for developers: projects, sprints, worker and reviewer agent heads, a board. It runs the development of everything above | in daily use (Python) |
 
 qb, paseka-gate and ummanu are standalone: each is useful without the rest and talks to it only
-over a documented wire protocol. The memory, the task hive and the core live together in the ulei
+over a documented wire protocol. The memory, the task hive and the core live together in the paseka
 monorepo, because they make no sense apart.
 
 ## What we have decided
 
 - **Our own agent loop, in Rust.** No vendor CLI or SDK sits inside the assistant. New code is
   Rust; older Python parts talk to it over the wire, never through bindings.
-- **One road to the models.** ulei knows a single provider, the qb gateway. Switching a
-  subscription, key, vendor or model is a qb config change, and CI fails if ulei grows a vendor
+- **One road to the models.** paseka knows a single provider, the qb gateway. Switching a
+  subscription, key, vendor or model is a qb config change, and CI fails if paseka grows a vendor
   adapter.
 - **The agent never approves itself.** Anything that leaves on your behalf needs your consent to
   the exact bytes, or a narrow rule you signed in advance.
