@@ -120,7 +120,7 @@ developers, not part of the assistant's base install.
 
 | What | From | To | When / state |
 |---|---|---|---|
-| ulei, quota-balancer, ummanu | personal account | `pasekahq/*`, AGPL-3.0-only + DCO | moved 2026-11-20 |
+| ulei, quota-balancer, ummanu | personal account | `pasekahq/*`, AGPL-3.0-only | moved 2026-11-20 |
 | paseka-gate | private draft | `pasekahq/paseka-gate`, public | 2026-11-21 |
 | Task hive (Python board) | private repository | `pasekahq/ulei`, `hive-py/` | in progress ([ADR-0068](https://github.com/pasekahq/ulei/blob/main/docs/architecture/adr/0068-python-hive-in-hive-py.md)) |
 | Garden and archive | Python prototype | `ulei-garden`, `ulei-memory` crates | first version done |
@@ -141,6 +141,7 @@ Dated where the date helps. Each one has an ADR or issue in the repository it to
 - *2026-11-17.* Port Hermes Agent behaviour instead of reinventing it; deviate only with an ADR.
 - *2026-11-20.* License: AGPL-3.0-only with a DCO sign-off. Anyone may host Paseka for others, as
   long as they publish their changes. No CLA.
+- *2026-11-29.* DCO dropped by the owner's decision (license stays AGPL-3.0-only).
 
 **Memory**
 
