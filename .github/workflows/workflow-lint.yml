@@ -2,8 +2,10 @@
 #   zizmor: security audit of workflows, actions and Dependabot config; findings go to code
 #           scanning as SARIF (category "zizmor") and never fail the job.
 #   actionlint: syntax, expressions and shellcheck of workflows; errors fail the job.
-#           A repository silences a verified false positive in its own .github/actionlint.yaml
-#           (and a zizmor one in .github/zizmor.yml), each with a one-line reason.
+#           A repository silences a verified false positive in its own .github/actionlint.yaml,
+#           with a one-line reason.
+#   zizmor config: the shared one below applies to every caller. A repository's own
+#           .github/zizmor.yml (or zizmor.yml) replaces it as a whole, so copy the shared rules into it.
 # Callers: on changes to .github/** only, with `contents: read` and `security-events: write`.
 name: workflow-lint
 
@@ -23,6 +25,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: zizmor config
+        id: zizmor-config
+        env:
+          ZIZMOR_SHARED_CONFIG: |
+            rules:
+              # Fires on every job-level `uses: ./...` reusable workflow call, which GitHub resolves
+              # from the same commit. Its fix `$/...` breaks actionlint (rhysd/actionlint#711).
+              # Revisit when actionlint supports `$/`.
+              self-repository:
+                disable: true
+        run: |
+          set -euo pipefail
+          if [[ -f .github/zizmor.yml || -f zizmor.yml ]]; then
+            echo "The repository's own zizmor config replaces the shared one."
+            echo "path=" >> "${GITHUB_OUTPUT}"
+          else
+            printf '%s' "${ZIZMOR_SHARED_CONFIG}" > "${RUNNER_TEMP}/zizmor.yml"
+            echo "path=${RUNNER_TEMP}/zizmor.yml" >> "${GITHUB_OUTPUT}"
+          fi
       # A pull request from a fork cannot upload SARIF: annotate instead, without failing.
       - name: zizmor (code scanning)
         if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
@@ -30,6 +51,7 @@ jobs:
         with:
           version: 1.33.1
           advanced-security: true
+          config: ${{ steps.zizmor-config.outputs.path }}
       - name: zizmor (annotations, fork pull request)
         if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         continue-on-error: true
@@ -38,6 +60,7 @@ jobs:
           version: 1.33.1
           advanced-security: false
           annotations: true
+          config: ${{ steps.zizmor-config.outputs.path }}
 
   actionlint:
     name: actionlint
