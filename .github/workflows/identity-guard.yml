@@ -1,0 +1,115 @@
+# Reusable check of commit identities for the pasekahq repositories (pasekahq/ummanu#981).
+#
+# For every commit of a pull request (or of a push to main) it checks the author email, the
+# committer email and every Co-authored-by and Signed-off-by trailer:
+#   - always refused: an address at localhost or at a machine host name, and GitHub's legacy
+#     no-reply form <login>@users.noreply.github.com without the numeric id (it maps to whoever
+#     owns that login: @swarm and @hive became contributors this way);
+#   - allowed: the owner's addresses, the Claude trailer address, GitHub's own committer and the
+#     bots below, plus the caller's `extra-allowed`;
+#   - any other address fails, unless a maintainer puts the label `external-contributor` on the
+#     pull request (a real outside contributor keeps their own identity).
+# GitHub's squash merge turns every other commit author of a pull request into a Co-authored-by
+# trailer, so checking the pull request's commits also checks the trailers of its squash commit.
+# Callers: on `pull_request` (types opened, synchronize, reopened, labeled, unlabeled) and on
+# `push` to main, with `contents: read` and `pull-requests: read`; the required check is
+# `identity / identity`.
+name: identity-guard
+
+on:
+  workflow_call:
+    inputs:
+      extra-allowed:
+        description: More allowed email addresses, one per line (a repository's own bots).
+        type: string
+        default: ""
+
+permissions: {}
+
+jobs:
+  identity:
+    name: identity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # read the pushed commits
+      pull-requests: read # list the pull request's commits
+    steps:
+      - name: List the commits
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          out="${RUNNER_TEMP}/commits.jsonl"
+          if [[ "${EVENT}" == "pull_request" || "${EVENT}" == "pull_request_target" ]]; then
+            gh api --paginate "repos/${REPO}/pulls/${PR}/commits?per_page=100" --jq '.[]|@json' > "${out}"
+          elif [[ -z "${BEFORE}" || "${BEFORE}" =~ ^0+$ ]]; then
+            gh api "repos/${REPO}/commits/${AFTER}" --jq '@json' > "${out}"
+          else
+            gh api "repos/${REPO}/compare/${BEFORE}...${AFTER}" --jq '.commits[]|@json' > "${out}"
+          fi
+          echo "$(wc -l < "${out}") commit(s) to check"
+      - name: Check the identities
+        env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          EXTRA_ALLOWED: ${{ inputs.extra-allowed }}
+        run: |
+          set -euo pipefail
+          python3 -I - "${RUNNER_TEMP}/commits.jsonl" <<'PY'
+          import json, os, re, sys
+
+          ALLOWED = {
+              "16962535+vladmesh@users.noreply.github.com",  # the owner's no-reply address
+              "vladmesh@users.noreply.github.com",
+              "vladiclav.me@gmail.com",
+              "vladmesh.dev@gmail.com",
+              "noreply@anthropic.com",  # the Claude trailer
+              "noreply@github.com",  # GitHub's committer of web merges
+              "49699333+dependabot[bot]@users.noreply.github.com",
+              "support@github.com",  # the Signed-off-by of dependabot
+              "41898282+github-actions[bot]@users.noreply.github.com",
+              "251253117+project-factory-bot@users.noreply.github.com",
+          }
+          ALLOWED |= {e.strip().lower() for e in os.environ.get("EXTRA_ALLOWED", "").splitlines() if e.strip()}
+          labels = set(json.loads(os.environ.get("LABELS") or "null") or [])
+          exempt = "external-contributor" in labels
+          HOST = re.compile(r"(?i)@(localhost(\.localdomain)?|[^@]*\b5wce\b[^@]*|[^@]*time4vps[^@]*|[^@.]+)$")
+          LEGACY = re.compile(r"(?i)^[^+@]+@users\.noreply\.github\.com$")
+          TRAILER = re.compile(r"(?im)^(co-authored-by|signed-off-by)\s*:\s*(.*?)\s*<([^<>]*)>\s*$")
+
+          def verdict(email):
+              e = email.strip().lower()
+              if e in ALLOWED:
+                  return None
+              if HOST.search(e):
+                  return "a host-specific address (localhost or a machine name)"
+              if LEGACY.match(e):
+                  return "a legacy no-reply address without a numeric id: GitHub credits it to the account with that login"
+              if exempt:
+                  return None
+              return "not on the allowlist (a maintainer may label the pull request external-contributor)"
+
+          bad = 0
+          for line in open(sys.argv[1]):
+              c = json.loads(line)
+              sha = c["sha"][:12]
+              meta = c["commit"]
+              checks = [("author", meta["author"]["name"], meta["author"]["email"]),
+                        ("committer", meta["committer"]["name"], meta["committer"]["email"])]
+              checks += [(m.group(1), m.group(2), m.group(3)) for m in TRAILER.finditer(meta["message"])]
+              for role, name, email in checks:
+                  why = verdict(email)
+                  if why:
+                      bad += 1
+                      print(f"::error title=identity::{sha} {role} {name} <{email}>: {why}")
+          if bad:
+              print(f"{bad} identity problem(s). Commit as vladmesh <16962535+vladmesh@users.noreply.github.com>, "
+                    "drop the trailer, then rewrite the branch (git rebase -i / git commit --amend --reset-author).")
+              sys.exit(1)
+          print("All commit identities are allowed.")
+          PY
