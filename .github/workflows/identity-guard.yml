@@ -71,6 +71,7 @@ jobs:
               "noreply@anthropic.com",  # the Claude trailer
               "noreply@github.com",  # GitHub's committer of web merges
               "49699333+dependabot[bot]@users.noreply.github.com",
+              "support@github.com",  # the Signed-off-by of dependabot
               "41898282+github-actions[bot]@users.noreply.github.com",
               "251253117+project-factory-bot@users.noreply.github.com",
           }
