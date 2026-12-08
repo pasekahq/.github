@@ -132,10 +132,12 @@ paseka runs them with a user timer at about 04:00 and reports in the morning to 
    ```sh
    systemctl --user start paseka-backup.service     # paseka-backup backup: one snapshot per repository
    ~/.local/bin/paseka-backup snapshots <REPO>       # take the newest ID as <SNAPSHOT>
-   restic -r <REPO_URL> --password-file <KEY> tag --add canary-<YYYYMMDD> <SNAPSHOT>
+   restic -r <REPO_URL> --password-file <KEY> tag --add canary,canary-<YYYYMMDD> <SNAPSHOT>
+   restic -r <REPO_URL> --password-file <KEY> snapshots --tag canary-<YYYYMMDD>   # the new ID is <SNAPSHOT>
    ```
-   with `canary` among `keep_tags` of `[retention]` in `backup.toml`, and the same snapshot also
-   tagged `canary` (restic keeps by whole tags, not by a pattern). Write down the installed
+   with `canary` among `keep_tags` of `[retention]` in `backup.toml` (restic keeps by whole
+   tags, not by a pattern). A change of tags gives the snapshot a new ID, hence the second
+   listing. Write down the installed
    release as `<PREVIOUS>`: the tag in `sed -n 's/^identity //p' ~/.local/bin/paseka-install.record`
    (`v0.1.1-nightly.20261210` of `v0.1.1-nightly.20261210-0-g1a2b3c4`).
 2. **Update.** As root, `curl -fsSL https://raw.githubusercontent.com/pasekahq/paseka/main/deploy/bootstrap.sh | sh -s -- --user <account> --channel nightly`
