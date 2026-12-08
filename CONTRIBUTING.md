@@ -40,6 +40,7 @@ Python code (ummanu, and `hive-py/` in ulei once the hive lands there): see the 
 
 ## Pull requests
 - One logical change per PR; keep it reviewable. Branch from `main`, rebase rather than merge `main` into your branch.
+- Link the issue in the PR description with `Fixes #N` so it closes on merge.
 - CI must be green; `main` is protected by a ruleset (pull request and green required checks, no force-push or deletion).
 - Write tests for behaviour changes. Update docs/CHANGELOG when user-visible.
 - Commit messages: imperative mood, short subject (≤72 chars), body explains *why*.
