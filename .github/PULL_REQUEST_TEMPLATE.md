@@ -1,5 +1,7 @@
 ## What and why
-<!-- One logical change. Link the issue: Fixes #123 -->
+Fixes #
+
+<!-- One logical change. Put the issue number after "Fixes #" so it closes on merge. -->
 
 ## How it was tested
 <!-- Commands you ran, new/changed tests -->
