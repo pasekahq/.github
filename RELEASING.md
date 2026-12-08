@@ -12,7 +12,8 @@ with its amendment of 2026-12-08, and
 - **stable**, the default of the install command: the weekly Saturday release, a plain tag
   `v0.M.P`, published as a release that GitHub marks *latest*.
 - **nightly** (`--channel nightly`): the build of `main`, the newest release of any kind.
-  Nightly tags are pre-releases on `main`: `v0.M.(P+1)-nightly.YYYYMMDD`.
+  Nightly tags are pre-releases on `main`: `v0.M.P-nightly.YYYYMMDD`, where `0.M.P` is the
+  release `main` leads to (below).
 - There is no `alpha` channel. "Alpha" is the product's status in the README, and it ends after
   testing with the first 3–4 real users (target about 2027-01-01; the condition is the users,
   not the date).
@@ -38,6 +39,11 @@ latest. From then on the README's command installs it. `v0.1.0` sorts after ever
   key functionality or security, and only for the latest release.
 - No letter suffix on a release or a hotfix. A suffix marks a pre-release: a nightly
   (`-nightly.YYYYMMDD`) or a release candidate (`-rc.N`).
+- `ci/release_cycle.py` derives every number from the tags. The release `main` leads to is the
+  patch after the highest version that is released or has a candidate; before the first cut it is
+  `0.1.0`, the version of the alphas. So the Thursday cut moves the nightlies on: after
+  `v0.1.0-rc.1` the next nightly is `v0.1.1-nightly.YYYYMMDD`, and no nightly sorts before the
+  week's candidate.
 
 ## The week
 All times are Europe/Nicosia.
@@ -45,28 +51,42 @@ All times are Europe/Nicosia.
 | Day | `main` | `release/0.M` | Canary |
 |---|---|---|---|
 | Saturday | the release is tagged on the branch | — | on the release, then nightly from the next night |
-| Saturday–Thursday | features and fixes land; a nightly pre-release each night | backports only | nightly, updated every night at about 04:00 |
-| Thursday | not frozen | **cut**: `main` merged in (or the branch created for a new minor) | moves to the candidate `v0.M.P-rc.1` |
+| Saturday–Thursday | features and fixes land; a nightly pre-release each night (`nightly.yml`, 23:17 UTC) | backports only | nightly, updated every night at about 04:00 |
+| Thursday | not frozen | **cut** (`cut.yml`, 05:23 UTC, opens the pull request); after its merge the gate tags `v0.M.P-rc.1` | moves to the candidate from Friday's run |
 | Thursday–Saturday | not frozen | polish: backports of fixes only | on the candidate, updated only when a fix lands in it |
 
+### Every night: the nightly
+Workflow `nightly.yml` tags the newest commit of `main` whose CI run of its push passed as
+`v0.M.P-nightly.YYYYMMDD` (the date in Nicosia), unless a tag names it or a later commit of `main`
+already, and starts `release.yml` at the tag, which publishes it as a pre-release. A run by hand
+with `dry_run` only says what it would tag.
+
 ### Thursday: the cut
-1. For the first release of a minor, create the branch at the previous release's tag:
-   `git push origin v0.(M-1).P^{commit}:refs/heads/release/0.M`.
-2. Open a pull request of `main` into `release/0.M` (`gh pr create --base release/0.M --head main
-   --title "release: cut 0.M.P"`) and merge it with a merge commit, never a squash or a force push
-   (the commits of earlier tags stay on the branch). The pull request runs CI (`ci.yml`) and the
-   heavy checks (`assurance.yml`: fuzzing, mutation testing and sanitizers, which run in CI only
-   for release branches); the push of its merge runs the release gate (`release-gate.yml`, below).
-3. Tag the first candidate on the branch head and push it:
-   `git tag -a v0.M.P-rc.1 -m v0.M.P-rc.1 && git push origin v0.M.P-rc.1`. `release.yml`
-   publishes it as a pre-release for the canary.
+Workflow `cut.yml` does steps 1 and 2 on Thursday morning; the maintainer merges.
+
+1. For the first release of a minor, the branch is created at the previous release's tag (at the
+   newest tag while there is no release). A new minor is the maintainer's choice: run `cut.yml`
+   by hand with `minor` (the cron cuts the next patch).
+2. The pull request of `main` into `release/0.M`, `release: cut 0.M.P`. **Merge it with a merge
+   commit**, never a squash or a force push (the commits of earlier tags stay on the branch). Its
+   head is `main`'s commit, whose CI (`ci.yml`) ran on the push to `main`; the cut starts the heavy
+   checks (`assurance.yml`: fuzzing, mutation testing and sanitizers, which run in CI only for
+   release branches) at `main`. The push of its merge runs the release gate (`release-gate.yml`,
+   below).
+3. Once the gate passes on the branch head, its job `candidate` tags it `v0.M.P-rc.1` and starts
+   `release.yml`, which publishes it as a pre-release for the canary.
 
 ### Thursday to Saturday: only backports
 - A fix lands in `main` first, by a normal pull request. It reaches the branch only as a backport:
-  `git switch -c backport/<n> origin/release/0.M && git cherry-pick -x <merged commit>`, then a
-  pull request into `release/0.M` titled `backport: <original title> (#<n>)`, which runs CI and
-  the heavy checks like the cut. Nothing is fixed only on the branch.
-- After a backport is merged, tag the next candidate (`v0.M.P-rc.N`). The canary takes it.
+  a maintainer puts the label `backport` on it, before or after the merge. Workflow `backport.yml`
+  then cherry-picks it (`git cherry-pick -x`) onto the current release branch as
+  `backport/<n>-to-0.M`, opens the pull request `backport: <original title> (#<n>)` into it and
+  starts CI and the heavy checks at that branch. A conflict opens an issue instead, naming the
+  files; then backport by hand (`git switch -c backport/<n>-to-0.M origin/release/0.M && git
+  cherry-pick -x <merged commit>`, the same pull request). A pull request from a fork: run
+  `backport.yml` by hand with its number. Nothing is fixed only on the branch.
+- After a backport is merged and the gate passes, the gate tags the next candidate
+  (`v0.M.P-rc.N`). The canary takes it.
 - `main` is never frozen: new work keeps landing there and in the nightlies.
 
 ### Saturday: the release
@@ -104,7 +124,9 @@ There is no rollback step: downgrades are not supported (ADR-0173).
 ## The canary
 The canary is the owner's own live secretary, not a test host. Every update on it follows the
 same four steps; the restic snapshot is what makes a failed update undoable, since an older
-release may refuse stores a newer one wrote.
+release may refuse stores a newer one wrote. The script `deploy/canary/paseka-canary.py` of
+paseka runs them with a user timer at about 04:00 and reports in the morning to the owner inbox
+(runbook `docs/runbooks/canary.md`; off by default on every install). By hand:
 
 1. **Snapshot.** Take a restic snapshot of the install and keep it out of the retention:
    ```sh
@@ -112,7 +134,8 @@ release may refuse stores a newer one wrote.
    ~/.local/bin/paseka-backup snapshots <REPO>       # take the newest ID as <SNAPSHOT>
    restic -r <REPO_URL> --password-file <KEY> tag --add canary-<YYYYMMDD> <SNAPSHOT>
    ```
-   with `canary-*` among `keep_tags` of `[retention]` in `backup.toml`. Write down the installed
+   with `canary` among `keep_tags` of `[retention]` in `backup.toml`, and the same snapshot also
+   tagged `canary` (restic keeps by whole tags, not by a pattern). Write down the installed
    release as `<PREVIOUS>`: the tag in `sed -n 's/^identity //p' ~/.local/bin/paseka-install.record`
    (`v0.1.1-nightly.20261210` of `v0.1.1-nightly.20261210-0-g1a2b3c4`).
 2. **Update.** As root, `curl -fsSL https://raw.githubusercontent.com/pasekahq/paseka/main/deploy/bootstrap.sh | sh -s -- --user <account> --channel nightly`
@@ -129,21 +152,21 @@ release may refuse stores a newer one wrote.
    doctor. The morning report names the failed release, the doctor's `FAIL` lines and the
    restored snapshot; the failure becomes an issue on `main`.
 
-Schedule: Saturday to Thursday every night at about 04:00 on the newest nightly. Thursday to
-Saturday on the candidate, updated only when a new `-rc.N` appears. On Saturday the candidate is
-the release, and from the next night the canary follows nightly again. Remove a `canary-*` tag
-(`tag --remove`) once the next update is green.
+Schedule: Saturday to Thursday every night at about 04:00 on the newest nightly (the Thursday run
+comes before the cut). Friday and Saturday on the open candidate, updated only when a new `-rc.N`
+appears. On Saturday the candidate is the release, and from the next night the canary follows
+nightly again. Remove the tag `canary` of the older snapshots (`tag --remove`) once the next update
+is green.
 
-## Not automated yet
-The steps above are done by hand until these exist:
+## What stays by hand
+- merging the cut's and the backports' pull requests (the cut with a merge commit);
+- the Saturday release tag `v0.M.P` on the candidate's commit, after the gate and the evals;
+- the monthly minor: `cut.yml` by hand with `minor`;
+- turning the canary on, once, on the owner's host (`docs/runbooks/canary.md`).
 
-- the nightly pre-release: a scheduled workflow that tags `main`'s head as
-  `v0.M.(P+1)-nightly.YYYYMMDD` when it changed and CI on it is green;
-- the Thursday cut: a scheduled workflow that merges `main` into `release/0.M` (or creates the
-  branch for a new minor) and tags `-rc.1`;
-- a backport bot: a label `backport` on a merged pull request into `main` opens the
-  cherry-pick pull request into the current release branch;
-- the canary's script and timer on the owner's host, running the four steps above.
+The workflows use their own token: a tag or a pull request it makes starts no workflow, so each of
+them starts `release.yml`, `ci.yml` or `assurance.yml` itself. Their pull requests need the setting
+"Allow GitHub Actions to create and approve pull requests" of the organization and the repository.
 
 ## For contributors
 You do not need to do anything for a release. A pull request merged into `main` ships in the next
