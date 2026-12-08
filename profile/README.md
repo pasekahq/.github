@@ -11,7 +11,7 @@ Everything is early: one module has a release, the others are still being built 
 
 | Repository | What it is | Status (Nov 2026) |
 |---|---|---|
-| [paseka](https://github.com/pasekahq/paseka) | The assistant itself: our own agent loop, the Telegram channel, the owner inbox, memory (archive and garden), source connectors, and the task hive | pre-alpha, no release |
+| [paseka](https://github.com/pasekahq/paseka) | The assistant itself: our own agent loop, the Telegram channel, the owner inbox, memory (archive and garden), source connectors, and the task hive | alpha, first users, [pre-releases](https://github.com/pasekahq/paseka/releases) |
 | [quota-balancer](https://github.com/pasekahq/quota-balancer) (`qb`) | Quota scheduler and model gateway. Every model call of the ecosystem goes through it: subscriptions, API keys, OpenRouter, fallback chains, spend caps | alpha, [0.1.0](https://github.com/pasekahq/quota-balancer/releases/tag/v0.1.0) |
 | [paseka-gate](https://github.com/pasekahq/paseka-gate) | Consent firewall between your agent and other people's agents. Your agent can draft a reply; only you can let it out | pre-alpha, core (M1) done |
 | [ummanu](https://github.com/pasekahq/ummanu) | A tool for developers: projects, sprints, worker and reviewer agent heads, a board. It runs the development of everything above | in daily use (Python) |
