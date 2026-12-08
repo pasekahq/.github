@@ -95,6 +95,7 @@ jobs:
               return "not on the allowlist (a maintainer may label the pull request external-contributor)"
 
           bad = 0
+          external_only = True
           for line in open(sys.argv[1]):
               c = json.loads(line)
               sha = c["sha"][:12]
@@ -106,10 +107,16 @@ jobs:
                   why = verdict(email)
                   if why:
                       bad += 1
+                      external_only = external_only and why.startswith("not on the allowlist")
                       print(f"::error title=identity::{sha} {role} {name} <{email}>: {why}")
           if bad:
-              print(f"{bad} identity problem(s). Commit as vladmesh <16962535+vladmesh@users.noreply.github.com>, "
-                    "drop the trailer, then rewrite the branch (git rebase -i / git commit --amend --reset-author).")
+              if external_only:
+                  print(f"{bad} identity problem(s). External contributors: nothing to change on your side; "
+                        "a maintainer will label the pull request external-contributor after review.")
+              else:
+                  print(f"{bad} identity problem(s). Use your own public or GitHub no-reply address "
+                        "(<id>+<login>@users.noreply.github.com), drop host-specific addresses and trailers, "
+                        "then rewrite the branch (git rebase -i / git commit --amend --reset-author).")
               sys.exit(1)
           print("All commit identities are allowed.")
           PY
