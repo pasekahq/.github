@@ -50,14 +50,13 @@ All times are Europe/Nicosia.
 | Thursday–Saturday | not frozen | polish: backports of fixes only | on the candidate, updated only when a fix lands in it |
 
 ### Thursday: the cut
-1. For the first release of a minor, create the branch from `main`:
-   `git switch -c release/0.M origin/main && git push -u origin release/0.M`.
-   For a later week of the same minor, bring the branch to `main` by a merge, never by a force
-   push (the commits of earlier tags stay on it):
-   `git switch release/0.M && git merge --no-ff origin/main && git push`.
-2. The push runs CI (`ci.yml`), the heavy checks (`assurance.yml`: fuzzing, mutation testing and
-   sanitizers, which run in CI only on release branches) and the release gate (`release-gate.yml`,
-   below).
+1. For the first release of a minor, create the branch at the previous release's tag:
+   `git push origin v0.(M-1).P^{commit}:refs/heads/release/0.M`.
+2. Open a pull request of `main` into `release/0.M` (`gh pr create --base release/0.M --head main
+   --title "release: cut 0.M.P"`) and merge it with a merge commit, never a squash or a force push
+   (the commits of earlier tags stay on the branch). The pull request runs CI (`ci.yml`) and the
+   heavy checks (`assurance.yml`: fuzzing, mutation testing and sanitizers, which run in CI only
+   for release branches); the push of its merge runs the release gate (`release-gate.yml`, below).
 3. Tag the first candidate on the branch head and push it:
    `git tag -a v0.M.P-rc.1 -m v0.M.P-rc.1 && git push origin v0.M.P-rc.1`. `release.yml`
    publishes it as a pre-release for the canary.
@@ -65,8 +64,8 @@ All times are Europe/Nicosia.
 ### Thursday to Saturday: only backports
 - A fix lands in `main` first, by a normal pull request. It reaches the branch only as a backport:
   `git switch -c backport/<n> origin/release/0.M && git cherry-pick -x <merged commit>`, then a
-  pull request into `release/0.M` titled `backport: <original title> (#<n>)`. Nothing is fixed only
-  on the branch.
+  pull request into `release/0.M` titled `backport: <original title> (#<n>)`, which runs CI and
+  the heavy checks like the cut. Nothing is fixed only on the branch.
 - After a backport is merged, tag the next candidate (`v0.M.P-rc.N`). The canary takes it.
 - `main` is never frozen: new work keeps landing there and in the nightlies.
 
