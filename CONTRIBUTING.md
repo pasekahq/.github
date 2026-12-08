@@ -33,9 +33,10 @@ An assigned issue with no activity for 14 days is unassigned so that someone els
 |---|---|
 | `accepted` | The maintainers agree the change should be made. Code for anything beyond the issue-free cases above starts only after this label. |
 | `good first issue` | Accepted and small, with enough context for a first contribution. |
-| `needs-owner` | Waits for a decision of the project owner (design, contracts, security, budgets, dependencies, priorities). Do not start on it yet. |
+| `needs-design` | Has an open design question (contracts, protocol, security model, budgets, a new dependency or crate, or several reasonable ways to do it). The options are in the thread; do not start until it becomes `accepted`. |
+| `needs-owner` | Waits for a decision of the project owner that is not a design question (for example, whether to merge a pull request or a priority). |
 
-Repositories have more labels (`bug`, `area/*`, `size/*` …); those three are the ones that decide
+Repositories have more labels (`bug`, `area/*`, `size/*` …); these are the ones that decide
 whether you can start.
 
 ## Who replies and who merges
