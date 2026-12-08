@@ -7,15 +7,9 @@
 #     owns that login: @swarm and @hive became contributors this way);
 #   - allowed: the owner's addresses, the Claude trailer address, GitHub's own committer and the
 #     bots below, plus the caller's `extra-allowed`;
-#   - any other address (a personal one, say) is fine when the pull request's author belongs to the
-#     organisation: its `author_association` is OWNER, MEMBER or COLLABORATOR. That field comes
-#     with the event, so no token with read:org is needed. For a push to main the same is read
-#     from the merged pull request(s) of the pushed commits; a push without one (a direct push)
-#     gets no such pass;
-#   - for everyone else such an address fails, unless a maintainer puts the label
-#     `external-contributor` on the pull request (a real outside contributor keeps their own
-#     identity).
-# The first rule holds for members too: a machine or legacy no-reply address always fails.
+#   - any other address (a personal one, say) is fine for everyone: an outside contributor keeps
+#     their own identity, and their first pull request is green without a maintainer's label.
+# The first rule holds for everyone, members too: a machine or legacy no-reply address always fails.
 # GitHub's squash merge turns every other commit author of a pull request into a Co-authored-by
 # trailer, so checking the pull request's commits also checks the trailers of its squash commit.
 # Callers: on `pull_request` (types opened, synchronize, reopened, labeled, unlabeled) and on
@@ -53,8 +47,6 @@ jobs:
         run: |
           set -euo pipefail
           out="${RUNNER_TEMP}/commits.jsonl"
-          assoc="${RUNNER_TEMP}/association.txt"
-          : > "${assoc}"
           if [[ "${EVENT}" == "pull_request" || "${EVENT}" == "pull_request_target" ]]; then
             gh api --paginate "repos/${REPO}/pulls/${PR}/commits?per_page=100" --jq '.[]|@json' > "${out}"
           elif [[ -z "${BEFORE}" || "${BEFORE}" =~ ^0+$ ]]; then
@@ -62,20 +54,13 @@ jobs:
           else
             gh api "repos/${REPO}/compare/${BEFORE}...${AFTER}" --jq '.commits[]|@json' > "${out}"
           fi
-          if [[ "${EVENT}" == "push" ]]; then
-            # who opened the merged pull request(s) of the pushed head commit (empty for a direct push)
-            gh api "repos/${REPO}/commits/${AFTER}/pulls" \
-              --jq '.[] | select(.merged_at != null) | .author_association' > "${assoc}"
-          fi
           echo "$(wc -l < "${out}") commit(s) to check"
       - name: Check the identities
         env:
-          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
-          PR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
           EXTRA_ALLOWED: ${{ inputs.extra-allowed }}
         run: |
           set -euo pipefail
-          python3 -I - "${RUNNER_TEMP}/commits.jsonl" "${RUNNER_TEMP}/association.txt" <<'PY'
+          python3 -I - "${RUNNER_TEMP}/commits.jsonl" <<'PY'
           import json, os, re, sys
 
           ALLOWED = {
@@ -91,14 +76,6 @@ jobs:
               "251253117+project-factory-bot@users.noreply.github.com",
           }
           ALLOWED |= {e.strip().lower() for e in os.environ.get("EXTRA_ALLOWED", "").splitlines() if e.strip()}
-          labels = set(json.loads(os.environ.get("LABELS") or "null") or [])
-          # The author of the pull request (of every merged one, for a push) belongs to the organisation.
-          TRUSTED = {"OWNER", "MEMBER", "COLLABORATOR"}
-          assoc = {a.strip().upper() for a in open(sys.argv[2]).read().split()}
-          if os.environ.get("PR_ASSOCIATION"):
-              assoc.add(os.environ["PR_ASSOCIATION"].strip().upper())
-          member = bool(assoc) and assoc <= TRUSTED
-          exempt = member or "external-contributor" in labels
           HOST = re.compile(r"(?i)@(localhost(\.localdomain)?|[^@]*\b5wce\b[^@]*|[^@]*time4vps[^@]*|[^@.]+)$")
           LEGACY = re.compile(r"(?i)^[^+@]+@users\.noreply\.github\.com$")
           TRAILER = re.compile(r"(?im)^(co-authored-by|signed-off-by)\s*:\s*(.*?)\s*<([^<>]*)>\s*$")
@@ -111,12 +88,9 @@ jobs:
                   return "a machine address (localhost or a host name)"
               if LEGACY.match(e):
                   return "a legacy no-reply address without a numeric id"
-              if exempt:
-                  return None
-              return "not on the allowlist (a maintainer may label the pull request external-contributor)"
+              return None
 
           bad = 0
-          external_only = True
           for line in open(sys.argv[1]):
               c = json.loads(line)
               sha = c["sha"][:12]
@@ -128,19 +102,14 @@ jobs:
                   why = verdict(email)
                   if why:
                       bad += 1
-                      external_only = external_only and why.startswith("not on the allowlist")
                       print(f"::error title=identity::{sha} {role} {name} <{email}>: {why}")
           if bad:
-              if external_only:
-                  print(f"{bad} identity problem(s). External contributors: nothing to change on your side; "
-                        "a maintainer will label the pull request external-contributor after review.")
-              else:
-                  print(f"{bad} identity problem(s): a commit address (author, committer or trailer) is a machine "
-                        "address (localhost or a host name) or a legacy no-reply address without a numeric id. "
-                        "Set git user.email to your own public address or to your GitHub no-reply address "
-                        "<id>+<login>@users.noreply.github.com (the id is on github.com/settings/emails), "
-                        "then rewrite the branch: git rebase --exec 'git commit --amend --no-edit --reset-author' "
-                        "<base>, and drop any Co-authored-by or Signed-off-by trailer with such an address.")
+              print(f"{bad} identity problem(s): a commit address (author, committer or trailer) is a machine "
+                    "address (localhost or a host name) or a legacy no-reply address without a numeric id. "
+                    "Set git user.email to your own public address or to your GitHub no-reply address "
+                    "<id>+<login>@users.noreply.github.com (the id is on github.com/settings/emails), "
+                    "then rewrite the branch: git rebase --exec 'git commit --amend --no-edit --reset-author' "
+                    "<base>, and drop any Co-authored-by or Signed-off-by trailer with such an address.")
               sys.exit(1)
           print("All commit identities are allowed.")
           PY
