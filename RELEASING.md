@@ -166,9 +166,25 @@ is green.
 - the monthly minor: `cut.yml` by hand with `minor`;
 - turning the canary on, once, on the owner's host (`docs/runbooks/canary.md`).
 
-The workflows use their own token: a tag or a pull request it makes starts no workflow, so each of
-them starts `release.yml`, `ci.yml` or `assurance.yml` itself. Their pull requests need the setting
-"Allow GitHub Actions to create and approve pull requests" of the organization and the repository.
+The workflows use their own token for pull requests and the nightly tag; a ref made with it starts
+no workflow, so they start `release.yml`, `ci.yml` or `assurance.yml` themselves. Their pull
+requests need the setting "Allow GitHub Actions to create and approve pull requests" of the
+organization and the repository. The release branch of a new minor and the candidate tag are made
+with the paseka-bot App's token instead (see below), so their pushes start `release-gate.yml` and
+`release.yml` by themselves.
+
+Release refs need the paseka-bot App: the org's GitHub App paseka-bot (repository variable
+`PASEKA_BOT_CLIENT_ID`, secret `PASEKA_BOT_PRIVATE_KEY`) must be installed on pasekahq/paseka with
+Contents RW and Workflows RW. `cut.yml` creates `release/0.M` with its token, and that push runs
+`release-gate.yml` at the base tag's commit, which tags nothing. `release-gate.yml` (job
+`candidate`) creates the tag `v0.M.P-rc.N` with it, and that tag's push starts `release.yml`. If the
+token or a ref call fails, the run fails and prints the commands that create the ref by hand with a
+maintainer's `gh` login. For the branch: `gh api repos/pasekahq/paseka/git/refs -f
+ref=refs/heads/release/0.M -f sha=<commit of the base tag>`, then run `cut.yml` again so it opens
+the pull request. For the candidate: `object=$(gh api repos/pasekahq/paseka/git/tags -f
+tag=v0.M.P-rc.N -f message=v0.M.P-rc.N -f object=<commit> -f type=commit --jq .sha)` then `gh api
+repos/pasekahq/paseka/git/refs -f ref=refs/tags/v0.M.P-rc.N -f sha="$object"`; that push starts
+`release.yml`.
 
 ## For contributors
 You do not need to do anything for a release. A pull request merged into `main` ships in the next
